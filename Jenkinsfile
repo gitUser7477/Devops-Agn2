@@ -3,42 +3,53 @@ pipeline {
   triggers { githubPush() }
   stages {
     stage('Checkout') {
-      steps { checkout scm }
-    }
-    stage('Build Check') {
       steps {
+        checkout scm
         script {
-          docker.image('node:20-alpine').inside {
-            sh 'node --check app.js'
-          }
+          // who pushed: taken from the commit in the APP repo
+          env.PUSHER = sh(script: 'git log -1 --pretty=%ae', returnStdout: true).trim()
         }
+        sh 'rm -f results.txt'
       }
     }
     stage('Deploy') {
       steps {
-        sh 'docker compose -p part2 -f docker-compose.jenkins.yml up -d'
+        // --force-recreate so new code is actually loaded
+        sh 'docker compose -p part2 -f docker-compose.jenkins.yml up -d --force-recreate'
+        sh '''
+          for i in $(seq 1 60); do
+            curl -fs http://localhost:8082/health && exit 0
+            sleep 3
+          done
+          echo "App did not become healthy"
+          exit 1
+        '''
+      }
+    }
+    stage('Test') {
+      steps {
+        sh 'docker build -t agn3-tests ./tests'
+        sh '''
+          docker run --rm --network host -e BASE_URL=http://localhost:8082 agn3-tests > results.txt 2>&1 || { cat results.txt; exit 1; }
+          cat results.txt
+        '''
       }
     }
   }
   post {
-  always {
-    script {
-      def email = sh(script: 'git log -1 --pretty=%ae', returnStdout: true).trim()
-      def to = email
-      if (email.toLowerCase().endsWith('users.noreply.github.com')) {
-        to = email.toLowerCase().contains('gituser7477') ? '' : 'qasimalik@gmail.com'
-      }
-      if (to) {
-        echo "Sending build result to ${to}"
-        mail(
-          to: to,
-          subject: "Student Manager Part-II: ${currentBuild.currentResult} (#${env.BUILD_NUMBER})",
-          body: "Build result: ${currentBuild.currentResult}\n\nJob: ${env.JOB_NAME}\nBuild: ${env.BUILD_URL}\n\nPlease review the Jenkins console output for details."
-        )
-      } else {
-        echo 'Push made by the repo owner using a hidden email, skipping mail.'
+    always {
+      script {
+        if (!env.PUSHER || env.PUSHER.toLowerCase().endsWith('users.noreply.github.com')) {
+          echo "No deliverable email in the commit (${env.PUSHER}), mail not sent."
+        } else {
+          def results = fileExists('results.txt') ? readFile('results.txt') : 'Tests did not run. See the console output.'
+          mail(
+            to: env.PUSHER,
+            subject: "Student Manager tests: ${currentBuild.currentResult} (#${env.BUILD_NUMBER})",
+            body: "Build result: ${currentBuild.currentResult}\nBuild: ${env.BUILD_URL}\n\n${results}"
+          )
+        }
       }
     }
   }
-}
 }
