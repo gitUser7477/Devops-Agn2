@@ -11,7 +11,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: hamza7477/student-manager:k8s
+          image: hamza7477/student-manager:k8s2
           ports:
             - containerPort: 3000
           env:
