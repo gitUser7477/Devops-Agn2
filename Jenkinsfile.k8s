@@ -1,0 +1,27 @@
+pipeline {
+  agent any
+  triggers { githubPush() }
+  options { disableConcurrentBuilds() }
+  environment {
+    IMAGE = "hamza7477/student-manager:k8s-${BUILD_NUMBER}"
+    KUBECONFIG = '/var/lib/jenkins/.kube/config'
+  }
+  stages {
+    stage('Build') {
+      steps { sh 'docker build -t $IMAGE .' }
+    }
+    stage('Push') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'U', passwordVariable: 'P')]) {
+          sh 'echo "$P" | docker login -u "$U" --password-stdin && docker push $IMAGE'
+        }
+      }
+    }
+    stage('Rollout') {
+      steps {
+        sh 'kubectl set image deployment/web web=$IMAGE'
+        sh 'kubectl rollout status deployment/web --timeout=180s'
+      }
+    }
+  }
+}

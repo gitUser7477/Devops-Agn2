@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      containers:
+        - name: web
+          image: hamza7477/student-manager:k8s
+          ports:
+            - containerPort: 3000
+          env:
+            - {name: DB_HOST, value: db}
+            - {name: DB_USER, value: appuser}
+            - {name: DB_NAME, value: appdb}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: db-secret, key: MYSQL_PASSWORD}
+          readinessProbe:
+            httpGet: {path: /health, port: 3000}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 96Mi}
+            limits: {cpu: 300m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: NodePort
+  selector: {app: web}
+  ports:
+    - {port: 3000, targetPort: 3000, nodePort: 30080}

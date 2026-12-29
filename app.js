@@ -1,6 +1,11 @@
 const express = require('express');
 const mysql = require('mysql2/promise');
 
+const fs = require('fs');
+
+// Home page waits this many seconds (value baked into the image)
+const DELAY_MS = (Number(fs.readFileSync(__dirname + '/RESPONSE_DELAY', 'utf8').trim()) || 0) * 1000;
+
 const app = express();
 app.use(express.urlencoded({ extended: true }));
 
@@ -85,6 +90,7 @@ app.get('/health', wrap(async (req, res) => {
 
 // ---------- Dashboard ----------
 app.get('/', wrap(async (req, res) => {
+  await new Promise((r) => setTimeout(r, DELAY_MS));
   const [[s]] = await pool.query('SELECT COUNT(*) AS n FROM students');
   const [[c]] = await pool.query('SELECT COUNT(*) AS n FROM courses');
   const [[e]] = await pool.query('SELECT COUNT(*) AS n FROM enrollments');

@@ -1,0 +1,16 @@
+global:
+  smtp_smarthost: smtp.gmail.com:587
+  smtp_from: YOUR_GMAIL
+  smtp_auth_username: YOUR_GMAIL
+  smtp_auth_password: 'YOUR_APP_PASSWORD'
+route:
+  receiver: email
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 1h
+receivers:
+  - name: email
+    email_configs:
+      - to: YOUR_GMAIL   # change to qasimalik@gmail.com before submitting
+        send_resolved: true

@@ -1,0 +1,23 @@
+groups:
+  - name: webapp-alerts
+    rules:
+      - alert: NodeDown
+        expr: up{job="node"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Node exporter down on {{ $labels.instance }}"}
+      - alert: HighCPUUsage
+        expr: 100 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100 > 80
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "CPU above 80% on {{ $labels.instance }}"}
+      - alert: DatabaseDown
+        expr: probe_success{job="db-tcp"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Database is not accepting connections"}
+      - alert: HighPageResponseTime
+        expr: probe_duration_seconds{job="web-http"} > 1
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Home page takes {{ $value }} s"}
